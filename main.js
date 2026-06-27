@@ -8,7 +8,7 @@ const score = document.querySelector('.score'),
       gameArea = document.querySelector('.game-area'),
       gameAreaTexts = document.querySelectorAll('.game-area__text'),
       car = document.createElement('div'),
-      btns = document.querySelectorAll('.btn'),
+      levelBtns = document.querySelectorAll('.btn[data-level-game]'),
       modal = document.getElementById('modal'),
       modalContentText = document.querySelector('.modal-content__text'),
       modalClose = document.getElementById('close-modal');
@@ -39,6 +39,14 @@ const setting = {
   traffic: 2
 };
 
+let cachedLines = [];
+let cachedEnemies = [];
+let customAssets = JSON.parse(localStorage.getItem('nfjs-custom-assets') || '{}');
+
+document.addEventListener('assets-updated', (e) => {
+  customAssets = e.detail;
+});
+
 const changeLevel = (lvl) => {
   switch(lvl) {
     case '1':
@@ -64,52 +72,58 @@ const getRandomEnemy = (max) => Math.floor((Math.random() * max) + 1);
 
 function startGame(event) {
   const target = event.target;
-  if (!target.classList.contains('btn')) return;
+  if (!target.classList.contains('btn') || !target.dataset.levelGame) return;
 
   const levelGame = target.dataset.levelGame;
   changeLevel(levelGame);
-  btns.forEach(btn => btn.disabled = true);
+  levelBtns.forEach(btn => btn.disabled = true);
 
   gameArea.innerHTML = '';
-  music.play();
   music.volume = 0.05;
   music.loop = true;
+  music.play();
 
   gameAreaTexts.forEach(text => text.classList.add('hide'));
-  gameArea.style.outline = "1px dashed #666";
+  gameArea.style.outline = '1px dashed #666';
   gameArea.style.minHeight = Math.floor((document.documentElement.clientHeight - HEIGHT_ELEM) / HEIGHT_ELEM) * HEIGHT_ELEM + 'px';
 
+  cachedLines = [];
   for (let i = 0; i < getQuantityElements(HEIGHT_ELEM); i++) {
-    const line = document.createElement(`div`);
+    const line = document.createElement('div');
     line.classList.add('line');
     line.style.top = (i * HEIGHT_ELEM) + 'px';
     line.style.height = (HEIGHT_ELEM / 2) + 'px';
     line.y = i * HEIGHT_ELEM;
     gameArea.append(line);
+    cachedLines.push(line);
   }
 
+  cachedEnemies = [];
   for (let i = 1; i < getQuantityElements(HEIGHT_ELEM * setting.traffic); i++) {
     const enemy = document.createElement('div');
     enemy.classList.add('enemy');
     enemy.y = -HEIGHT_ELEM * setting.traffic * i;
     enemy.style.left = Math.floor(Math.random() * (gameArea.offsetWidth - 50)) + 'px';
     enemy.style.top = enemy.y + 'px';
-    enemy.style.background = `
-        transparent 
-        url(./img/enemy${getRandomEnemy(MAX_ENEMIES)}.png) 
-        center / cover 
-        no-repeat`;
+    const enemyNum = getRandomEnemy(MAX_ENEMIES);
+    const enemyBg = customAssets[`enemy${enemyNum}`] || `./img/enemy${enemyNum}.png`;
+    enemy.style.background = `transparent url(${enemyBg}) center / cover no-repeat`;
     gameArea.appendChild(enemy);
+    cachedEnemies.push(enemy);
   }
 
   setting.score = 0;
   setting.start = true;
   gameArea.appendChild(car);
+
+  const playerBg = customAssets['player'] || './img/player.png';
+  car.style.background = `transparent url(${playerBg}) center / cover no-repeat`;
   car.style.left = '125px';
-  car.style.top = 'auto';
   car.style.bottom = '10px';
-  setting.x = car.offsetLeft;
-  setting.y = car.offsetTop;
+  car.style.top = 'auto';
+  setting.x = 125;
+  setting.y = gameArea.offsetHeight - car.offsetHeight - 10;
+
   requestAnimationFrame(playGame);
 }
 
@@ -137,7 +151,7 @@ function playGame() {
     requestAnimationFrame(playGame);
   } else {
     music.pause();
-    btns.forEach(btn => btn.disabled = false);
+    levelBtns.forEach(btn => btn.disabled = false);
     showModal();
   }
 }
@@ -157,30 +171,28 @@ function stopRun(event) {
 }
 
 function moveRoad() {
-  let lines = document.querySelectorAll('.line');
-  lines.forEach(function(line) {
+  cachedLines.forEach(function(line) {
     line.y += setting.speed;
     line.style.top = line.y + 'px';
-
     if (line.y >= gameArea.offsetHeight) {
       line.y = -HEIGHT_ELEM;
     }
-  })
+  });
 }
 
 function moveEnemy() {
-  let enemies = document.querySelectorAll('.enemy');
-  enemies.forEach(function(enemy) {
-    let carRect = car.getBoundingClientRect();
-    let enemyRect = enemy.getBoundingClientRect();
+  cachedEnemies.forEach(function(enemy) {
+    const carRect = car.getBoundingClientRect();
+    const enemyRect = enemy.getBoundingClientRect();
 
     if (carRect.top <= enemyRect.bottom &&
         carRect.right >= enemyRect.left &&
         carRect.left <= enemyRect.right &&
         carRect.bottom >= enemyRect.top) {
-          setting.start = false;
-          start.classList.remove('hide');
+      setting.start = false;
+      start.classList.remove('hide');
     }
+
     enemy.y += setting.speed / 2;
     enemy.style.top = enemy.y + 'px';
 
@@ -191,13 +203,11 @@ function moveEnemy() {
   });
 }
 
-// Show Modal
 function showModal() {
   modal.classList.add('show-modal');
   modalContentText.innerHTML = `Result: <span class="modal-content__score">${setting.score}</span>`;
 }
 
-// Modal Event Listeners
 modalClose.addEventListener('click', () => {
   modal.classList.remove('show-modal');
 });
@@ -206,4 +216,4 @@ window.addEventListener('click', (e) => {
   if (e.target === modal) {
     modal.classList.remove('show-modal');
   }
-})
+});

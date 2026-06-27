@@ -1,5 +1,5 @@
 # Need For JS
-Car Racing Game written in HTML, CCS and JavaScript.
+Car Racing Game written in HTML, CSS and JavaScript.
 
 ## Gameplay
 ### Move using:
